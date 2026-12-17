@@ -94,6 +94,9 @@ test('avisa uma vez por patamar e quando o contexto enche', async ($, on) => {
   expect(toasts.filter(text => text.startsWith('Contexto em'))).toHaveLength(1)
 })
 
+const BAND_PROPS = { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 } } as never
+const STATUS_PROPS = { text: null, isManaged: false, isWorking: false, maxRows: 5, columns: 120 }
+
 for (const surface of SURFACES) {
   test(`desenha a faixa no ${surface}`, async ($, on) => {
     on('session.cwd', () => ({ value: 'C:/proj/meu-app' }))
@@ -104,7 +107,7 @@ for (const surface of SURFACES) {
       value: { exitCode: 0, stdout: '## main\n M x\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
     }))
     on('clock.now', () => ({ value: 527_000 }))
-    // Base da cadeia do AbovePrompt: a faixa agora sempre chama next(e)
+    // Base da cadeia: no terminal simula a saída de uma statusLine por comando
     on('ui.render', () => ({ type: 'Text', props: {}, children: ['engine band'] }))
     on('store.set', () => ({ value: undefined }))
     on('store.get', () => ({ value: undefined }))
@@ -116,12 +119,9 @@ for (const surface of SURFACES) {
       changed: ['context', 'rateLimits'],
     })
 
-    const ui = await $.ui.mount({
-      plugin: 'status-band',
-      surface,
-      component: 'AbovePrompt',
-      props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 } } as never,
-    })
+    const ui = await $.ui.mount(surface === 'terminal'
+      ? { plugin: 'status-band', surface, component: 'StatusLine', props: { ...STATUS_PROPS, text: 'engine band' } }
+      : { plugin: 'status-band', surface, component: 'AbovePrompt', props: BAND_PROPS })
     const texts = (await ui.findAll({ type: 'Text' })).map(found => found.text).join('')
     expect(texts).toContain('engine band')
 
@@ -139,7 +139,6 @@ for (const surface of SURFACES) {
   })
 }
 
-const BAND_PROPS = { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 } } as never
 
 const HIDDEN_USAGE = { show_context: false, show_rate_limit_5h: false, show_rate_limit_7d: false, show_effort: false, show_folder: false }
 
@@ -156,7 +155,7 @@ test('esconde itens desligados no config e a linha que fica vazia', { options: H
   on('session.measure', (_engine, e) => ({ changed: e.changed }))
 
   await $.session.measure({ context: { tokens: 1, window: 200_000, percent: 1 }, rateLimits: [], changed: ['context'] })
-  const ui = await $.ui.mount({ plugin: 'status-band', surface: 'terminal', component: 'AbovePrompt', props: BAND_PROPS })
+  const ui = await $.ui.mount({ plugin: 'status-band', surface: 'terminal', component: 'StatusLine', props: STATUS_PROPS })
   const texts = (await ui.findAll({ type: 'Text' })).map(found => found.text).join('')
 
   expect(texts).toContain('🤖 Opus 5.5 | ⌛ 1m 0s')
@@ -188,7 +187,7 @@ test('cache conta a partir da resposta da thread principal e ignora subagentes',
     for await (const _chunk of stream);
   }
   const bandText = async () => {
-    const ui = await $.ui.mount({ plugin: 'status-band', surface: 'terminal', component: 'AbovePrompt', props: BAND_PROPS })
+    const ui = await $.ui.mount({ plugin: 'status-band', surface: 'terminal', component: 'StatusLine', props: STATUS_PROPS })
     return (await ui.findAll({ type: 'Text' })).map(found => found.text).join('')
   }
 
@@ -199,4 +198,22 @@ test('cache conta a partir da resposta da thread principal e ignora subagentes',
   expect(await bandText()).toContain('🧊 Cache 4m 0s ✓')
   now = 300_000
   expect(await bandText()).toContain('❄️ Cache frio ✓')
+})
+
+test('no terminal a faixa sai do AbovePrompt', async ($, on) => {
+  on('session.cwd', () => ({ value: 'C:/proj/meu-app' }))
+  on('session.model', () => ({ value: 'claude-opus-5-5' }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200_000 }, rateLimits: [] } }))
+  on('env.get', () => ({ value: undefined }))
+  on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('clock.now', () => ({ value: 0 }))
+  on('ui.render', () => ({ type: 'Text', props: {}, children: ['engine band'] }))
+  on('store.set', () => ({ value: undefined }))
+  on('store.get', () => ({ value: undefined }))
+  on('session.measure', (_engine, e) => ({ changed: e.changed }))
+
+  await $.session.measure({ context: { tokens: 1, window: 200_000, percent: 1 }, rateLimits: [], changed: ['context'] })
+  const ui = await $.ui.mount({ plugin: 'status-band', surface: 'terminal', component: 'AbovePrompt', props: BAND_PROPS })
+  const texts = (await ui.findAll({ type: 'Text' })).map(found => found.text).join('')
+  expect(texts).toBe('engine band')
 })

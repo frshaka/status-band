@@ -366,13 +366,23 @@ export const register: Register = (on, options) => {
     const data = await read($, statusData)
     if (e.props.hasSurvey || data === null) return next(e)
 
+    // No terminal a faixa vai para o StatusLine, abaixo do prompt
+    if (e.surface === 'terminal') return next(e)
+
     // Compõe com a cadeia para não esconder outros mods do AbovePrompt (ex.: image-view)
     const below = await next(e)
-    if (e.surface === 'terminal') {
-      const table = $.ui.resolve(e)
-      return <table.Box flexDirection="column">{renderTerminal(table, data, options, await $.clock.now())}{below}</table.Box>
-    }
     const table = $.ui.resolve(e)
     return <table.Box flexDirection="column">{renderModern(table, data)}{below}</table.Box>
+  })
+
+  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
+    const data = await read($, statusData)
+    if (data === null || e.props.maxRows === 0) return next(e)
+
+    const table = $.ui.resolve(e)
+    const band = renderTerminal(table, data, options, await $.clock.now())
+    // Mantém a saída de uma statusLine por comando, se houver, abaixo da faixa
+    if (e.props.text === null) return band
+    return <table.Box flexDirection="column">{band}{await next(e)}</table.Box>
   })
 }

@@ -2,7 +2,7 @@
 
 Mod do Claude Code que mostra modelo, pasta, git, tempo de sessão, uso de contexto e limites de 5h/7 dias. Roda dentro do próprio Claude Code, sem abrir processos a cada atualização como uma `statusLine` por script.
 
-- **Terminal:** duas linhas com emojis e barras `▰▱`, mais um timer do cache do prompt.
+- **Terminal:** abaixo do prompt, duas linhas com emojis e barras `▰▱`, mais um timer do cache do prompt.
 - **Desktop (aba Code):** uma linha com barras arredondadas para contexto, 5h e 7 dias.
 - **Alertas:** aviso quando o limite de 5h passa de 80% e de 95% (com o horário em que zera) e quando o contexto passa de 85%, sugerindo `/compact`.
 
@@ -64,5 +64,5 @@ Depois, reinicie o app desktop (ou a sessão do terminal).
 ## Observações
 
 - Requer uma versão recente do Claude Code com suporte a mods.
-- Se você já tiver uma `statusLine` configurada no `settings.json`, remova-a para não exibir as duas no terminal.
+- No terminal a faixa ocupa o lugar da `statusLine`, abaixo do prompt. Se você já tiver uma `statusLine` configurada no `settings.json`, a saída dela aparece logo abaixo da faixa.
 - Sem `git` instalado o trecho do repositório some. Fora de uma assinatura Pro/Max as barras de 5h e 7 dias ficam `--`.
